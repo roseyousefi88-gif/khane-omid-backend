@@ -1,51 +1,44 @@
-// SMS sending. Uses Kavenegar if KAVENEGAR_API_KEY is set; otherwise "dev mode":
-// the OTP is not really sent — it's returned to the caller/logged so you can test.
+// Sends OTP via api.ir's SmsOTP web service.
+// Docs: POST https://s.api.ir/api/sw1/SmsOTP
+//   headers: Authorization: Bearer <APIIR_TOKEN>, Content-Type: application/json
+//   body:    { code: "123456", mobile: "0912...", template: 1 }
+//   success looks like: { data: true, success: true, code: 0, message: null }
+//
+// If APIIR_TOKEN is not set, we run in DEV MODE: no real SMS is sent and the
+// code is returned to the caller so the whole flow is testable.
 
-const KEY = process.env.KAVENEGAR_API_KEY;
-const SENDER = process.env.KAVENEGAR_SENDER || '';        // optional line number
-const TEMPLATE = process.env.KAVENEGAR_OTP_TEMPLATE || ''; // optional verify template
+const TOKEN = process.env.APIIR_TOKEN;
+const TEMPLATE = process.env.APIIR_TEMPLATE ? Number(process.env.APIIR_TEMPLATE) : 1; // 1 = «کد ورود»
+const URL = 'https://s.api.ir/api/sw1/SmsOTP';
 
-export const SMS_DEV_MODE = !KEY;
+export const SMS_DEV_MODE = !TOKEN;
 
-/**
- * Send an OTP code to a phone number.
- * Returns { devMode: boolean }. In dev mode the code is NOT sent over SMS.
- */
-export async function sendOtp(phone, code) {
+export async function sendOtp(mobile, code) {
   if (SMS_DEV_MODE) {
-    console.log(`📲 [DEV MODE] OTP for ${phone} is: ${code}  (set KAVENEGAR_API_KEY to send real SMS)`);
+    console.log(`📲 [DEV MODE] OTP for ${mobile} is: ${code}  (set APIIR_TOKEN for real SMS)`);
     return { devMode: true };
   }
 
-  // Kavenegar has two options. If you set up a verify template, use the OTP-friendly
-  // "verify/lookup" endpoint (recommended in Iran — bypasses some filtering).
+  let res, data;
   try {
-    if (TEMPLATE) {
-      const url = `https://api.kavenegar.com/v1/${KEY}/verify/lookup.json`
-        + `?receptor=${encodeURIComponent(phone)}`
-        + `&token=${encodeURIComponent(code)}`
-        + `&template=${encodeURIComponent(TEMPLATE)}`;
-      const res = await fetch(url);
-      const data = await res.json();
-      if (data?.return?.status !== 200) {
-        throw new Error(`Kavenegar verify failed: ${JSON.stringify(data?.return)}`);
-      }
-    } else {
-      // Plain SMS send
-      const text = `کد ورود شما به خانه امید ایران: ${code}`;
-      const url = `https://api.kavenegar.com/v1/${KEY}/sms/send.json`
-        + `?receptor=${encodeURIComponent(phone)}`
-        + `&message=${encodeURIComponent(text)}`
-        + (SENDER ? `&sender=${encodeURIComponent(SENDER)}` : '');
-      const res = await fetch(url);
-      const data = await res.json();
-      if (data?.return?.status !== 200) {
-        throw new Error(`Kavenegar send failed: ${JSON.stringify(data?.return)}`);
-      }
-    }
-    return { devMode: false };
+    res = await fetch(URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${TOKEN}`,
+      },
+      body: JSON.stringify({ code: String(code), mobile, template: TEMPLATE }),
+    });
+    data = await res.json();
   } catch (err) {
-    console.error('SMS error:', err.message);
-    throw err;
+    console.error('api.ir network error:', err.message);
+    throw new Error('sms_network_error');
   }
+
+  // api.ir returns success:true on a real send. data:true alone isn't enough.
+  if (!data || data.success !== true) {
+    console.error('api.ir send failed:', JSON.stringify(data));
+    throw new Error('sms_send_failed');
+  }
+  return { devMode: false };
 }

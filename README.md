@@ -1,50 +1,35 @@
-# خانه امید ایران — Backend API
+# خانه امید ایران — OTP Backend (tiny)
 
-This is the engine behind the website. It handles accounts (phone OTP login),
-profiles, course registrations, and contact messages. It runs on Railway with a
-Postgres database.
+Phone OTP verification (via **api.ir**) + saves each signup to a small Postgres database.
+National ID, address, and postal code are **stored as-is, not verified**.
 
-## What's inside
-- `src/server.js` — the main app
-- `src/routes/` — the API endpoints (auth, profile, forms, admin)
-- `src/db/` — database schema + migration
-- `src/lib/` — SMS (Kavenegar), JWT auth, phone helpers
+## Dev mode
+If `APIIR_TOKEN` is not set, OTP runs in **dev mode**: instead of texting the code,
+the API returns it in the response so you can test. Add the real token later and it
+switches to real SMS automatically — no code change.
 
-## Dev mode (no Iranian services needed yet)
-If no SMS key is set, OTP runs in **dev mode**: instead of texting the code,
-the API returns it in the response so you can test the whole flow. Add the real
-Kavenegar key later and it switches to real SMS automatically — no code change.
-
-## Environment variables (set these in Railway → Variables)
-| Variable | What it is | Needed now? |
+## Environment variables (Railway → Variables)
+| Variable | What | Needed now? |
 |---|---|---|
-| `DATABASE_URL` | Postgres connection | Auto-set by Railway when you add Postgres |
-| `PORT` | Port to run on | Auto-set by Railway |
-| `JWT_SECRET` | Random secret for login tokens | ✅ Yes |
-| `ADMIN_KEY` | Random secret to view submissions | ✅ Yes |
-| `CORS_ORIGINS` | Your website address(es) | Later (when site is online) |
-| `KAVENEGAR_API_KEY` | SMS provider key | Later (real OTP) |
-| `KAVENEGAR_OTP_TEMPLATE` | SMS verify template name | Later (optional) |
+| `DATABASE_URL` | Postgres connection | Auto-set when you add Postgres on Railway |
+| `PORT` | Port | Auto-set by Railway |
+| `ADMIN_KEY` | Any long random string — protects the signups list | ✅ Yes |
+| `CORS_ORIGINS` | Your website address(es), comma-separated | Later |
+| `APIIR_TOKEN` | api.ir Bearer token for real SMS | Later |
+| `APIIR_TEMPLATE` | api.ir template id (1 = login code) | Optional |
 
-## First-time setup on Railway
-1. Deploy this repo from GitHub.
-2. Add a **Postgres** database in the same project (Railway links `DATABASE_URL` automatically).
-3. Set `JWT_SECRET` and `ADMIN_KEY` in Variables (any long random strings).
-4. Run the database setup once: in Railway, open the service shell and run `npm run migrate`
-   (or it can be run as a one-off command — see deploy guide).
+## After deploying on Railway
+1. Add a **Postgres** database to the project (sets `DATABASE_URL` automatically).
+2. Set `ADMIN_KEY` in Variables.
+3. Run `npm run migrate` once to create the tables.
 
-## API endpoints
-- `POST /api/auth/request-otp` `{ phone }` → sends (or dev-returns) a code
-- `POST /api/auth/verify-otp` `{ phone, code }` → returns a login token
-- `GET  /api/profile` (auth) → current account
-- `PUT  /api/profile` (auth) → save profile (elder, emergencies, melli, address)
-- `POST /api/registrations` `{ registrantName, phone, roomType, ... }`
-- `POST /api/messages` `{ name, body, ... }`
-- `GET  /api/admin/registrations` (header `x-admin-key`) → list registrations
-- `GET  /api/admin/messages` (header `x-admin-key`) → list messages
-- `GET  /api/admin/accounts` (header `x-admin-key`) → list accounts
+## Endpoints
+- `POST /api/request-otp` `{ phone }` → sends (or dev-returns) a 6-digit code
+- `POST /api/verify-otp` `{ phone, code, name, nationalId?, address?, postalCode? }`
+  → verifies code, saves the signup
+- `GET  /api/admin/signups` (header `x-admin-key`) → list everyone who signed up
 
-## Verification hooks (for later)
-`melli_verified` and `address_verified` stay `false` until an Iranian identity/
-postal verification service confirms them. The fields are stored now; plug the
-verification call into `src/routes/profile.js` when you have API access.
+## api.ir details (already wired)
+Calls `POST https://s.api.ir/api/sw1/SmsOTP` with `Authorization: Bearer <APIIR_TOKEN>`
+and body `{ code, mobile, template }`. A send is treated as successful only when the
+response has `success: true`.

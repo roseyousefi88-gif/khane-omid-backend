@@ -5,10 +5,9 @@ import { pool } from './pool.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-async function migrate() {
-  const sql = readFileSync(join(__dirname, 'schema.sql'), 'utf8');
+(async () => {
   try {
-    await pool.query(sql);
+    await pool.query(readFileSync(join(__dirname, 'schema.sql'), 'utf8'));
     console.log('✓ Migration complete — tables ready.');
   } catch (err) {
     console.error('✗ Migration failed:', err.message);
@@ -16,6 +15,4 @@ async function migrate() {
   } finally {
     await pool.end();
   }
-}
-
-migrate();
+})();

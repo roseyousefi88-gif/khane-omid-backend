@@ -1,7 +1,7 @@
 {
-  "name": "khane-omid-backend",
+  "name": "khane-omid-otp",
   "version": "1.0.0",
-  "description": "Backend API for خانه امید ایران — auth (phone OTP), profiles, registrations, contact",
+  "description": "Tiny backend for خانه امید ایران — phone OTP (api.ir) + save signups",
   "type": "module",
   "main": "src/server.js",
   "scripts": {
@@ -9,16 +9,12 @@
     "dev": "node --watch src/server.js",
     "migrate": "node src/db/migrate.js"
   },
-  "engines": {
-    "node": ">=20"
-  },
+  "engines": { "node": ">=20" },
   "dependencies": {
-    "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
     "express-rate-limit": "^7.4.0",
-    "jsonwebtoken": "^9.0.2",
     "pg": "^8.12.0"
   }
 }

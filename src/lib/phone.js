@@ -1,15 +1,9 @@
-// Normalize Iranian mobile numbers to a canonical 09xxxxxxxxx form.
-// Accepts: 0912..., +98912..., 98912..., 912..., and Persian digits.
-
-const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
-const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+const FA = '۰۱۲۳۴۵۶۷۸۹', AR = '٠١٢٣٤٥٦٧٨٩';
 
 export function toEnglishDigits(str = '') {
   return String(str).replace(/[۰-۹٠-٩]/g, (d) => {
-    const fa = FA_DIGITS.indexOf(d);
-    if (fa > -1) return fa;
-    const ar = AR_DIGITS.indexOf(d);
-    if (ar > -1) return ar;
+    const i = FA.indexOf(d); if (i > -1) return i;
+    const j = AR.indexOf(d); if (j > -1) return j;
     return d;
   });
 }
@@ -23,6 +17,4 @@ export function normalizePhone(input = '') {
   return s;
 }
 
-export function isValidIranMobile(phone) {
-  return /^09\d{9}$/.test(phone);
-}
+export const isValidIranMobile = (p) => /^09\d{9}$/.test(p);
